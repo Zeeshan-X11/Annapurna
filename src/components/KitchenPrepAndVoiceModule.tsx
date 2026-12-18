@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import { useAnnaSeva } from '../store/useAnnaSevaStore';
 import { TRANSLATIONS } from '../i18n/translations';
-import { getSampleHistoryRows, runSurplusForecast } from '../lib/kitchenForecast';
+import { getSampleHistoryRows } from '../lib/kitchenForecast';
+import { useKitchenForecast } from '../lib/useKitchenForecast';
 import { computeSmartFootfallEstimate } from '../lib/indianCalendar';
 import { KitchenForecastPanel } from './KitchenForecastPanel';
 import { KitchenIntakePanel } from './KitchenIntakePanel';
@@ -44,7 +45,7 @@ export const KitchenPrepAndVoiceModule: React.FC<KitchenPrepAndVoiceModuleProps>
   const restId = activeRestaurant?.id ?? 'R-01';
   const rawHistory = state.kitchenHistory?.[restId] ?? [];
   const historyCount =
-    rawHistory.length >= 14 ? rawHistory.length : getSampleHistoryRows().length;
+    rawHistory.length > 0 ? rawHistory.length : getSampleHistoryRows().length;
   const voiceTurns = state.intakeMessages?.length ?? 0;
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
@@ -76,43 +77,37 @@ export const KitchenPrepAndVoiceModule: React.FC<KitchenPrepAndVoiceModuleProps>
     void loadTodayWeather();
   }, [loadTodayWeather]);
 
-  const todayPrepPlan = useMemo(() => {
+  const prepContext = useMemo(() => {
     if (!activeRestaurant) return null;
     const restHist = state.kitchenHistory?.[activeRestaurant.id];
-    const isCustomHistory = Boolean(restHist && restHist.length >= 14);
+    const isCustomHistory = Boolean(restHist && restHist.length > 0);
     const history = isCustomHistory ? restHist! : getSampleHistoryRows();
     const avgPrepared = Math.round(
       history.reduce((s, r) => s + r.prepared, 0) / Math.max(1, history.length),
     );
-    const smart = computeSmartFootfallEstimate(
-      history,
-      todayIso,
-      todayRainMm,
-      state.language,
-    );
-    const fc = runSurplusForecast(history, {
-      day: todayIso,
-      planned: avgPrepared,
-      footfall: smart.estimatedFootfall,
-      rain_mm: todayRainMm,
-      event_scale: smart.calendar.eventScaleSuggested,
-      holiday: smart.calendar.isHoliday,
-    });
-    const predictedCons = fc.predictedConsumption ?? smart.estimatedFootfall;
-    const recommendedPrep = Math.max(30, Math.round(predictedCons * 1.05));
-    const expectedSurplusAtAvg = Math.max(10, avgPrepared - predictedCons);
-    const wasteCut = Math.max(0, avgPrepared - recommendedPrep);
-    return {
-      recommendedPrep,
-      predictedCons,
-      avgPrepared,
-      expectedSurplusAtAvg,
-      wasteCut,
-      smart,
-      isCustomHistory,
-      historyDays: history.length,
-    };
+    const smart = computeSmartFootfallEstimate(history, todayIso, todayRainMm, state.language);
+    return { history, avgPrepared, smart, isCustomHistory };
   }, [activeRestaurant, state.kitchenHistory, todayIso, todayRainMm, state.language]);
+
+  const todayForecast = useKitchenForecast(prepContext?.history ?? [], subPage === 'today' && prepContext ? {
+    day: todayIso,
+    planned: prepContext.avgPrepared,
+    footfall: Math.round(prepContext.smart.estimatedFootfall),
+    rain_mm: todayRainMm,
+    event_scale: prepContext.smart.calendar.eventScaleSuggested,
+    holiday: prepContext.smart.calendar.isHoliday,
+  } : null);
+
+  const todayPrepPlan = useMemo(() => {
+    if (!prepContext || !todayForecast.available || todayForecast.predictedConsumption === undefined) return null;
+    const { avgPrepared, smart, isCustomHistory, history } = prepContext;
+    const predictedCons = todayForecast.predictedConsumption;
+    const recommendedPrep = Math.max(30, Math.round(predictedCons * 1.05));
+    const expectedSurplusAtAvg = Math.max(0, avgPrepared - predictedCons);
+    const wasteCut = Math.max(0, avgPrepared - recommendedPrep);
+    return { recommendedPrep, predictedCons, avgPrepared, expectedSurplusAtAvg,
+      wasteCut, smart, isCustomHistory: isCustomHistory && !todayForecast.synthetic, historyDays: history.length };
+  }, [prepContext, todayForecast]);
 
   const navItems: {
     id: PrepVoiceSubPage;
@@ -150,8 +145,8 @@ export const KitchenPrepAndVoiceModule: React.FC<KitchenPrepAndVoiceModuleProps>
   ];
 
   const preFillServings = todayPrepPlan
-    ? Math.min(120, Math.max(10, todayPrepPlan.expectedSurplusAtAvg))
-    : 30;
+    ? Math.min(120, todayPrepPlan.expectedSurplusAtAvg)
+    : 0;
 
   return (
     <div className="space-y-4">
@@ -287,6 +282,7 @@ export const KitchenPrepAndVoiceModule: React.FC<KitchenPrepAndVoiceModuleProps>
                   <button
                     type="button"
                     onClick={() => onPrefillStepA(preFillServings)}
+                    disabled={preFillServings <= 0}
                     className="min-h-[42px] px-4 py-2 rounded-xl bg-[#EA6C53] hover:bg-[#D85840] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                   >
                     <span>
@@ -308,7 +304,7 @@ export const KitchenPrepAndVoiceModule: React.FC<KitchenPrepAndVoiceModuleProps>
             </>
           ) : (
             <div className="py-10 text-center text-sm text-[#6B7280]">
-              Select an active kitchen to view today&apos;s prep plan.
+              {activeRestaurant ? todayForecast.reason : 'Select an active kitchen to view today’s prep plan.'}
             </div>
           )}
         </div>

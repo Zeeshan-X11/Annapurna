@@ -16,8 +16,8 @@ import {
   exportKitchenCsv,
   getSampleHistoryRows,
   parseKitchenCsv,
-  runSurplusForecast,
 } from '../lib/kitchenForecast';
+import { useKitchenForecast } from '../lib/useKitchenForecast';
 import { computeSmartFootfallEstimate } from '../lib/indianCalendar';
 import type { Restaurant } from '../types';
 
@@ -51,9 +51,9 @@ export const KitchenForecastPanel: React.FC<KitchenForecastPanelProps> = ({
     () => state.kitchenHistory?.[restId] ?? [],
     [state.kitchenHistory, restId],
   );
-  const usingSampleBaseline = rawHistory.length < 14;
+  const usingSampleBaseline = rawHistory.length === 0;
   const effectiveHistory = useMemo(
-    () => (rawHistory.length >= 14 ? rawHistory : getSampleHistoryRows()),
+    () => (rawHistory.length > 0 ? rawHistory : getSampleHistoryRows()),
     [rawHistory],
   );
   const savedForRest = useMemo(
@@ -144,18 +144,14 @@ export const KitchenForecastPanel: React.FC<KitchenForecastPanelProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restId, targetDay, autoSync, effectiveHistory.length]);
 
-  const forecast = useMemo(
-    () =>
-      runSurplusForecast(effectiveHistory, {
-        day: targetDay,
-        planned: Math.max(1, planned),
-        footfall: Math.max(0, footfall),
-        rain_mm: Math.max(0, rainMm),
-        event_scale: Math.max(0.5, eventScale),
-        holiday,
-      }),
-    [effectiveHistory, targetDay, planned, footfall, rainMm, eventScale, holiday],
-  );
+  const forecast = useKitchenForecast(effectiveHistory, {
+    day: targetDay,
+    planned: Math.max(1, Math.round(planned)),
+    footfall: Math.max(0, Math.round(footfall)),
+    rain_mm: Math.max(0, rainMm),
+    event_scale: Math.max(0.5, eventScale),
+    holiday,
+  });
 
   const analysis = useMemo(
     () => computeKitchenAnalysis(effectiveHistory, savedForRest),
@@ -213,6 +209,7 @@ export const KitchenForecastPanel: React.FC<KitchenForecastPanelProps> = ({
         highSurplus: forecast.high ?? forecast.predictedSurplus,
         method: forecast.model ?? 'boosting-ensemble',
         maeMeals: forecast.holdoutMaeMeals ?? 0,
+        synthetic: forecast.synthetic,
       });
     }
   };
@@ -357,7 +354,7 @@ export const KitchenForecastPanel: React.FC<KitchenForecastPanelProps> = ({
                 {t.extras.forecastTitle}
               </h3>
               <p className="text-xs text-[#6B7280] mt-0.5">
-                Live weather, regional calendar, and 54-day kitchen history for {restaurant?.name ?? 'Kitchen'}.
+                Live weather, regional calendar, and {effectiveHistory.length}-day kitchen history for {restaurant?.name ?? 'Kitchen'}.
               </p>
             </div>
 
@@ -558,7 +555,7 @@ export const KitchenForecastPanel: React.FC<KitchenForecastPanelProps> = ({
                 <div className="text-xs text-[#6B7280]">
                   <span className="font-semibold text-[#154334]">{forecast.modelLabel}</span>
                   {' · '}
-                  <span>{effectiveHistory.length}-day rolling baseline</span>
+                  <span title={forecast.warnings?.join(" ")}>{forecast.records}-day rolling baseline{forecast.synthetic ? " · Synthetic demo data" : ""}</span>
                 </div>
 
                 {typeof forecast.predictedSurplus === 'number' && (
@@ -1154,8 +1151,10 @@ export const KitchenForecastPanel: React.FC<KitchenForecastPanelProps> = ({
               </h4>
               <p className="text-xs text-[#6B7280] mt-0.5">
                 {usingSampleBaseline
-                  ? 'Showing 54-day Bengaluru reference ledger (import CSV or log days via Voice & Chat).'
-                  : 'Using verified kitchen history rows stored for this kitchen.'}
+                  ? 'Showing 90-day synthetic Bengaluru reference ledger (import CSV or log days via Voice & Chat).'
+                  : effectiveHistory.some((row) => row.synthetic)
+                    ? 'Using stored kitchen history containing synthetic reference records.'
+                    : 'Using kitchen history rows stored for this kitchen.'}
               </p>
             </div>
 

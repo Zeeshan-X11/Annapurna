@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
+import { kitchenForecastHandler } from './ml/forecastService.ts';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 
 dotenv.config();
@@ -11,6 +12,7 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 app.use(express.json({ limit: '15mb' }));
+app.post('/api/kitchen-forecast', kitchenForecastHandler);
 
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
