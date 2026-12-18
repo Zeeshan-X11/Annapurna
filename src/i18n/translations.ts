@@ -1352,7 +1352,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       tabForecast: 'Forecast & Analytics',
       tabIntake: 'Chat & Voice Log',
       forecastTitle: 'Surplus Forecasting & Daily History',
-      forecastSub: 'Import or load 54-day kitchen logs to predict evening surplus with chronological backtesting.',
+      forecastSub: 'Import or load 90-day kitchen logs to predict evening surplus with chronological backtesting.',
       loadSampleCsv: 'Load 54-Day Sample CSV',
       importCsv: 'Import CSV',
       exportCsv: 'Download CSV',
