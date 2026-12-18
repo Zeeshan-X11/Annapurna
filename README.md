@@ -22,10 +22,10 @@ Instead of treating surplus food rescue like a basic listing board, Annapurna co
 - Computes a live **VOC Gas Index ($0–100$)** weighted by dish category sensitivity, warmth peak, and humidity, and fuses optional IoT hardware sensor JSON telemetry.
 - Visualizes steam intensity, container scale (`Sample`, `Kitchen GN Pan`, `Catering`, `Mega Depot`), and surface spoilage stages inside an interactive WebGL 3D scene.
 
-### 3. In-Browser Machine Learning Surplus Forecaster (`kitchenForecast.ts`)
-- Trains directly on historical kitchen daily CSV logs (`prepared`, `consumed`, `footfall`, `rain_mm`, `event_scale`, `holiday`) plus engineered lag and rolling 7-day consumption features.
-- Enforces strict chronological walk-forward splits (**65% train / 20% validation / 15% untouched holdout test**) and solves standardized **Ridge Regression** via Gauss-Jordan elimination.
-- Auto-selects between Multivariate Ridge and Same-Weekday Baseline by validation MAE, and computes **90% Conformal Prediction Intervals** (`lowSurplus` – `highSurplus`) alongside live Bengaluru rainfall synced from Open-Meteo.
+### 3. Gradient Boosting Surplus Forecaster (`kitchenForecast.ts`)
+- Trains server-side using the original scikit-learn model on historical kitchen daily CSV logs (`prepared`, `consumed`, `footfall`, `rain_mm`, `event_scale`, `holiday`) plus engineered lag and rolling 7-day consumption features.
+- Enforces strict chronological walk-forward splits (**65% train / 20% validation / 15% untouched holdout test**) and uses **GradientBoostingRegressor** (100 trees, depth 2, learning rate 0.06, Huber loss, random state 17).
+- Auto-selects Gradient Boosting (eligible from 42 prior days) or Same-Weekday Baseline by validation MAE, and computes an **empirical 90th-percentile error band** (`lowSurplus` – `highSurplus`) alongside live Bengaluru rainfall synced from Open-Meteo.
 
 ### 4. 6-Parameter AI Allocation & Route Planning Brain (`/api/admin-brain/plan`)
 When triggered in the Admin Desk, the server-side AI Brain evaluates six live operational parameters simultaneously:
@@ -55,7 +55,7 @@ All proposals pause at a **Human-in-the-Loop Confirmation Gate** where the Admin
 |                       Frontend (React 19 + Vite)                      |
 |  - 6 Role Workspaces + Multilingual UI (EN / HI / KN)                 |
 |  - Three.js 3D Digital Twin  |  Leaflet / Google Maps Dispatch Map    |
-|  - In-Browser Ridge ML, Spoilage Physics, CVRPTW Solver & SHA-256 QR  |
+|  - Spoilage Physics, CVRPTW Solver & SHA-256 QR                        |
 +-----------------------------------+-----------------------------------+
                                     | HTTPS / JSON (/api/*)
 +-----------------------------------v-----------------------------------+
@@ -64,6 +64,7 @@ All proposals pause at a **Human-in-the-Loop Confirmation Gate** where the Admin
 |  - /api/analyze-bill        (POS/KOT GST invoice OCR extraction)      |
 |  - /api/voice-assistant/*   (Multilingual speech parse & TTS audio)    |
 |  - /api/admin-brain/plan    (6-Parameter AI allocation + route plan)  |
+|  - /api/kitchen-forecast    (Original Python Gradient Boosting)         |
 |  - /api/weather             (Live Open-Meteo Bengaluru forecast)      |
 |  - /api/places/*            (OpenStreetMap Nominatim & Overpass)      |
 +-----------------------------------------------------------------------+
@@ -90,7 +91,7 @@ All proposals pause at a **Human-in-the-Loop Confirmation Gate** where the Admin
 │   ├── components/             # Role workspaces, 3D Digital Twin, AI Brain, Map & QR modals
 │   ├── context/                # Sub-navigation context provider
 │   ├── i18n/                   # English, Hindi, and Kannada translation bundles
-│   ├── lib/                    # Spoilage physics, Ridge ML, matching, VRP solver, SHA-256 custody & QR
+│   ├── lib/                    # Spoilage physics, forecast client, matching, VRP solver, SHA-256 custody & QR
 │   ├── store/                  # Seed datasets, localStorage state persistence & actions
 │   ├── types/                  # Shared domain TypeScript interfaces
 │   └── App.tsx                 # Lazy-loaded role router & shell
@@ -107,11 +108,13 @@ All proposals pause at a **Human-in-the-Loop Confirmation Gate** where the Admin
 ### Prerequisites
 - **Node.js** v22+
 - **npm**
+- **Python 3.10–3.13** with the ML dependencies installed (Python 3.12 recommended)
 - A **Gemini API Key** (and optional **Google Maps JavaScript API Key** for Google Maps layer switching alongside Leaflet/OSM)
 
 ### 1. Install Dependencies
 ```bash
 npm install
+python3 -m pip install -r ml/requirements.txt
 ```
 
 ### 2. Configure Environment Variables
@@ -146,3 +149,16 @@ npm start
 - **Strict AI vs. Physics Separation:** Vision models assist intake speed (identifying dishes, diet tags, and POS line items) but **never** certify food as safe to eat—microbiological safety is enforced deterministically by elapsed danger-zone minutes and VOC gas thresholds.
 - **Unbreakable Hard Rules:** Expired batches, allergen intersections, diet mismatches, and routes projected to reach $\ge 240$ danger minutes before drop-off are rejected automatically across manual, rule-based, VRP, and AI-assisted flows.
 - **Offline-Ready PWA:** Supports installable mobile/desktop usage with offline cache fallback for field drivers and community centre coordinators.
+
+### Donor surplus ML
+
+The Restaurants/Kitchens → Prep & Surplus Forecast and Today’s Plan use the original
+`daily-consumption-v3` Python model in `ml/forecast.py`. The bundled
+`examples/kitchen-history.csv` is the old repository’s 90-row synthetic demo dataset,
+not field observations. Clear sample history using the existing Clear History control before importing independent kitchen records, so the two datasets are not mixed.
+The model uses prior-only history, requires 14 records, and retrains on the latest 730
+prior rows for each request. It reports the same chronological holdout metrics, feature
+importance, and error bands as the original. No fixed artifact or cloud AI key is needed.
+The forecasting API needs Python on the server (optionally set `PYTHON_BIN` to your virtualenv interpreter); forecasting is unavailable offline rather than silently using Ridge.
+
+ML regression tests: `python3 -m unittest discover -s ml -p "test_*.py"`.
