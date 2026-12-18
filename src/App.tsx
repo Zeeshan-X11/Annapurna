@@ -29,6 +29,10 @@ import type { Language, UserRole } from './types';
 import { AnnaSevaProvider, useAnnaSeva } from './store/useAnnaSevaStore';
 import { TRANSLATIONS } from './i18n/translations';
 import { OverviewLanding } from './components/OverviewLanding';
+import { getSampleHistoryRows } from './lib/kitchenForecast';
+import { evaluateBatchSpoilage } from './lib/spoilageEngine';
+import { selectPoolReadyBatches } from './lib/poolMetrics';
+import { solveShelterRoutePlan } from './lib/routePlannerEngine';
 
 const RestaurantModule = lazy(() =>
   import('./components/RestaurantModule').then((m) => ({ default: m.RestaurantModule })),
@@ -65,6 +69,7 @@ const FoodTwinModal = lazy(() =>
 import {
   DesktopSubNavProvider,
   useDesktopSubNav,
+  useDesktopSubNavActions,
 } from './context/DesktopSubNavContext';
 
 type PrimaryTab =
@@ -108,6 +113,7 @@ interface BeforeInstallPromptEvent extends Event {
 const AnnaSevaShell: React.FC = () => {
   const {
     state,
+    referenceTimeMs,
     toasts,
     dismissToast,
     setActiveRole,
@@ -119,6 +125,7 @@ const AnnaSevaShell: React.FC = () => {
   } = useAnnaSeva();
   const t = TRANSLATIONS[state.language];
   const desktopSubNav = useDesktopSubNav();
+  const desktopSubNavActions = useDesktopSubNavActions();
 
   const [activeTab, setActiveTab] = useState<PrimaryTab>('overview');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
@@ -376,6 +383,226 @@ const AnnaSevaShell: React.FC = () => {
     ? activeSubNavState.items.find((it) => it.id === activeSubNavState.activeId) ?? null
     : null;
 
+  // Pre-render the active role's Desk sub-tabs in the sidebar even before clicking into the workspace
+  const workspacePreviewSubTabs = useMemo<
+    Array<{ id: string; label: string; count?: number }>
+  >(() => {
+    const restId = activeRestaurant?.id;
+    if (state.activeRole === 'restaurant') {
+      const restBatches = restId
+        ? state.batches.filter(
+            (b) => b.restaurantId === restId && b.stage !== 'Expired',
+          )
+        : [];
+      const expectedCount = restId
+        ? state.batches.filter(
+            (b) => b.restaurantId === restId && b.stage === 'Expected',
+          ).length
+        : 0;
+      const sentToHubCount = restBatches.filter(
+        (b) =>
+          b.directToHub ||
+          b.stage === 'At hub' ||
+          state.deliveries.some(
+            (j) =>
+              j.batchId === b.id &&
+              j.routeMode === 'via-hub' &&
+              j.status !== 'Cancelled',
+          ),
+      ).length;
+      return [
+        { id: 'preclose', label: 'Pre-Close Notice', count: expectedCount },
+        { id: 'closing', label: 'Closing Surplus Form' },
+        { id: 'scan', label: 'Photo & POS Bill' },
+        { id: 'twin3d', label: '3D Quality Check' },
+        { id: 'batches', label: 'My Batches & QR', count: restBatches.length },
+        { id: 'sendhub', label: 'Sent to Hub', count: sentToHubCount },
+      ];
+    }
+
+    if (state.activeRole === 'events') {
+      const eventCount = state.batches.filter(
+        (b) =>
+          b.areaId === state.activeAreaId &&
+          b.stage !== 'Expired' &&
+          b.stage !== 'Cancelled' &&
+          (b.sourceKind === 'marriage' || b.sourceKind === 'event' || Boolean(b.directToHub)),
+      ).length;
+      return [
+        { id: 'donate', label: 'Donate Marriage / Event Food' },
+        { id: 'active', label: 'Event & Hub Dispatches', count: eventCount },
+      ];
+    }
+
+    if (state.activeRole === 'centre') {
+      const nearbyCount = state.batches.filter(
+        (b) =>
+          b.areaId === state.activeAreaId &&
+          (b.stage === 'Confirmed' || b.stage === 'At hub' || b.stage === 'Matched') &&
+          b.confirmedServings - b.allocatedServings > 0,
+      ).length;
+      const deliveriesCount = state.deliveries.filter(
+        (j) =>
+          j.status !== 'Cancelled' &&
+          state.centres.some((c) => c.id === j.centreId && c.areaId === state.activeAreaId),
+      ).length;
+      return [
+        { id: 'request', label: 'Request Meals Form' },
+        { id: 'nearby', label: 'Nearby Surplus', count: nearbyCount },
+        { id: 'deliveries', label: 'Incoming & Receipts', count: deliveriesCount },
+        { id: 'assistant', label: 'Delivery GPS Assistant' },
+        { id: 'facility', label: 'Facility Settings' },
+      ];
+    }
+
+    if (state.activeRole === 'driver') {
+      const alertsCount = state.deliveries.filter(
+        (j) => j.status === 'Awaiting Driver',
+      ).length;
+      const activeDriverRoutes = state.deliveries.filter(
+        (j) =>
+          j.status === 'Accepted' ||
+          j.status === 'Picked Up' ||
+          j.status === 'Out for Delivery' ||
+          j.status === 'At Hub',
+      ).length;
+      return [
+        { id: 'alerts', label: 'Pickup Alerts', count: alertsCount },
+        { id: 'routes', label: 'Routes & QR', count: activeDriverRoutes },
+      ];
+    }
+
+    if (state.activeRole === 'hub') {
+      const areaBatches = state.batches.filter((b) => b.areaId === state.activeAreaId);
+      const incomingCount = areaBatches.filter((b) => {
+        if (
+          b.stage === 'At hub' ||
+          b.stage === 'Delivered' ||
+          b.stage === 'Expired' ||
+          b.stage === 'Cancelled'
+        ) {
+          return false;
+        }
+        return (
+          Boolean(b.directToHub) ||
+          state.deliveries.some(
+            (j) =>
+              j.batchId === b.id &&
+              j.routeMode === 'via-hub' &&
+              j.leg === 1 &&
+              j.status !== 'Cancelled',
+          )
+        );
+      }).length;
+      const qcCount = areaBatches.filter(
+        (b) => b.stage === 'At hub' && !b.hubRecheck,
+      ).length;
+      const poolCount = areaBatches.filter(
+        (b) => b.stage === 'At hub' && b.hubRecheck?.decision === 'accepted',
+      ).length;
+      return [
+        { id: 'incoming', label: 'Incoming Alerts', count: incomingCount },
+        { id: 'qc', label: 'Safety Inspection Form', count: qcCount },
+        { id: 'pool', label: 'Verified Hub Stock', count: poolCount },
+      ];
+    }
+
+    const unmetCount = state.requests.filter(
+      (r) => r.status !== 'Delivered' && r.servingsAllocated < r.servingsNeeded,
+    ).length;
+    return [
+      { id: 'brain', label: 'Allocation Brain', count: unmetCount },
+      { id: 'overview', label: 'KPIs & Safety Alarms', count: unackAlarms },
+      { id: 'planner', label: 'Route Planner', count: unmetCount },
+      { id: 'override', label: 'Manual Override Form' },
+      { id: 'matches', label: 'Matching Decisions', count: state.matches.length },
+      { id: 'audit', label: 'Batch History & Logs', count: state.logs.length },
+      {
+        id: 'registry',
+        label: 'Verified Registry',
+        count: state.restaurants.length + state.centres.length + state.drivers.length,
+      },
+    ];
+  }, [
+    activeRestaurant?.id,
+    state.activeRole,
+    state.activeAreaId,
+    state.batches,
+    state.deliveries,
+    state.centres,
+    state.requests,
+    state.matches.length,
+    state.logs.length,
+    state.restaurants.length,
+    state.drivers.length,
+    unackAlarms,
+  ]);
+
+  const prepVoicePreviewSubTabs = useMemo<
+    Array<{ id: string; label: string; count?: number }>
+  >(() => {
+    const restId = activeRestaurant?.id ?? 'R-01';
+    const rawHistory = state.kitchenHistory?.[restId] ?? [];
+    const historyCount =
+      rawHistory.length >= 14 ? rawHistory.length : getSampleHistoryRows().length;
+    const voiceTurns = state.intakeMessages?.length ?? 0;
+    return [
+      { id: 'voice', label: 'Voice & Chat Log', count: voiceTurns },
+      { id: 'forecast', label: 'Prep & Surplus Forecast' },
+      { id: 'today', label: "Today's Plan" },
+      { id: 'analytics', label: 'Trends & Accuracy' },
+      { id: 'history', label: 'History CSV & Logs', count: historyCount },
+    ];
+  }, [activeRestaurant?.id, state.kitchenHistory, state.intakeMessages?.length]);
+
+  const areaPoolPreviewSubTabs = useMemo<
+    Array<{ id: string; label: string; count?: number }>
+  >(() => {
+    const areaBatches = state.batches.filter((b) => b.areaId === state.activeAreaId);
+    const areaRequests = state.requests.filter((r) => r.areaId === state.activeAreaId);
+    const poolReadyCount = selectPoolReadyBatches(
+      areaBatches.map((batch) => ({
+        batch,
+        spoilage: evaluateBatchSpoilage(batch, referenceTimeMs),
+      })),
+    ).length;
+    const openRequestsCount = areaRequests.filter(
+      (r) => r.servingsNeeded - r.servingsAllocated > 0 && r.status !== 'Delivered',
+    ).length;
+    const plannedRoutesCount = solveShelterRoutePlan({
+      batches: state.batches,
+      requests: state.requests,
+      restaurants: state.restaurants,
+      centres: state.centres,
+      hubs: state.hubs,
+      drivers: state.drivers,
+      referenceTimeMs,
+      options: {
+        areaId: state.activeAreaId,
+        objective: 'balanced',
+        maxStopsPerRoute: 3,
+        vehicleCapacityServings: 120,
+        includeMatchedQueued: true,
+        activeDeliveries: state.deliveries,
+      },
+    }).summary.routesCount;
+    return [
+      { id: 'pool', label: 'Pool Stock', count: poolReadyCount },
+      { id: 'planner', label: 'Route Planner', count: plannedRoutesCount },
+      { id: 'allocate', label: 'Direct Allocate', count: openRequestsCount },
+    ];
+  }, [
+    state.batches,
+    state.requests,
+    state.restaurants,
+    state.centres,
+    state.hubs,
+    state.drivers,
+    state.deliveries,
+    state.activeAreaId,
+    referenceTimeMs,
+  ]);
+
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-[#FBF9F5] text-[#2A2F38] pb-20 md:pb-0 overflow-x-clip">
       {/* DESKTOP SIDEBAR SLIDER (md+ only; mobile keeps existing top + bottom bars) */}
@@ -387,7 +614,7 @@ const AnnaSevaShell: React.FC = () => {
       >
         <div className="flex flex-col min-h-0 flex-1">
           {/* Sidebar Brand + Side-Slider Collapse Toggle */}
-          <div className="px-3.5 pt-4 pb-3 flex items-center justify-between gap-2">
+          <div className="px-3.5 pt-2.5 pb-2 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => {
@@ -420,7 +647,7 @@ const AnnaSevaShell: React.FC = () => {
 
           {/* Portal & Kitchen Switcher Card */}
           {!sidebarCollapsed && (
-            <div ref={sidebarPortalRef} className="relative px-3 pb-3">
+            <div ref={sidebarPortalRef} className="relative px-3 pb-2">
               {(() => {
                 const ActiveRoleIcon = ROLE_ICONS[state.activeRole];
                 const primaryLabel =
@@ -438,7 +665,7 @@ const AnnaSevaShell: React.FC = () => {
                     onClick={() => setSidebarPortalOpen((prev) => !prev)}
                     aria-expanded={sidebarPortalOpen}
                     aria-haspopup="menu"
-                    className={`w-full px-3 py-2 rounded-xl border text-left transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                    className={`w-full px-2.5 py-1.5 rounded-xl border text-left transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                       sidebarPortalOpen
                         ? 'bg-white border-[#139A78]/40 shadow-xs'
                         : 'bg-[#FBF9F5] hover:bg-white border-[#E2DDD2]'
@@ -557,15 +784,26 @@ const AnnaSevaShell: React.FC = () => {
           {/* Primary Navigation + Indented Sub-Tabs Tree */}
           <nav
             aria-label="Desktop workspace navigation"
-            className="flex-1 overflow-y-auto px-2.5 py-1 space-y-0.5"
+            className="flex-1 overflow-y-auto px-2.5 py-0.5 space-y-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {visibleTabEntries.map(({ key, label, Icon, badge }) => {
               const isActive = safeActiveTab === key;
-              const showNestedSubTabs =
-                isActive &&
-                !sidebarCollapsed &&
-                activeSubNavState !== null &&
-                activeSubNavState.items.length > 0;
+              const liveSubItems =
+                isActive && activeSubNavState !== null && activeSubNavState.items.length > 0
+                  ? activeSubNavState.items
+                  : null;
+              const previewSubItems =
+                key === 'workspace'
+                  ? workspacePreviewSubTabs
+                  : key === 'prepVoice'
+                    ? prepVoicePreviewSubTabs
+                    : key === 'areaPool'
+                      ? areaPoolPreviewSubTabs
+                      : null;
+              const nestedItems = !sidebarCollapsed
+                ? (liveSubItems ?? previewSubItems)
+                : null;
+              const showNestedSubTabs = Boolean(nestedItems && nestedItems.length > 0);
 
               return (
                 <div key={key}>
@@ -576,7 +814,7 @@ const AnnaSevaShell: React.FC = () => {
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     title={sidebarCollapsed ? label : undefined}
-                    className={`w-full px-2.5 py-2 rounded-lg text-[13px] flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                    className={`w-full px-2.5 py-1.5 rounded-lg text-[13px] flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                       sidebarCollapsed ? 'justify-center px-0' : ''
                     } ${
                       isActive
@@ -599,20 +837,39 @@ const AnnaSevaShell: React.FC = () => {
                     )}
                   </button>
 
-                  {showNestedSubTabs && (
+                  {showNestedSubTabs && nestedItems && (
                     <div
-                      aria-label={activeSubNavState.ariaLabel || 'Workspace sections'}
-                      className="ml-4 pl-3 border-l border-[#DAD5C8] mt-1 mb-2 space-y-0.5"
+                      aria-label={
+                        (isActive && activeSubNavState?.ariaLabel) ||
+                        (key === 'prepVoice'
+                          ? 'Prep and voice sections'
+                          : key === 'areaPool'
+                            ? 'Area pool sections'
+                            : 'Workspace sections')
+                      }
+                      className="ml-4 pl-2.5 border-l border-[#DAD5C8] mt-0.5 mb-1 space-y-0"
                     >
-                      {activeSubNavState.items.map((item) => {
-                        const isSubActive = item.id === activeSubNavState.activeId;
+                      {nestedItems.map((item) => {
+                        const isSubActive = Boolean(
+                          isActive &&
+                            activeSubNavState &&
+                            item.id === activeSubNavState.activeId,
+                        );
                         return (
                           <button
                             key={item.id}
                             type="button"
-                            onClick={() => activeSubNavState.onChange(item.id)}
+                            onClick={() => {
+                              if (isActive && activeSubNavState) {
+                                activeSubNavState.onChange(item.id);
+                              } else {
+                                desktopSubNavActions?.requestSubNavJump(item.id);
+                                setActiveTab(key);
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }
+                            }}
                             aria-current={isSubActive ? 'page' : undefined}
-                            className={`w-full px-2 py-1.5 rounded-md text-left text-[12.5px] flex items-center gap-2 transition-colors cursor-pointer ${
+                            className={`w-full px-2 py-[3px] rounded-md text-left text-[12px] leading-tight flex items-center gap-1.5 transition-colors cursor-pointer ${
                               isSubActive
                                 ? 'text-[#17231D] font-semibold'
                                 : 'text-[#525E58] hover:text-[#17231D] hover:bg-[#EAE6DC]/35 font-normal'
@@ -627,7 +884,7 @@ const AnnaSevaShell: React.FC = () => {
                             <span className="truncate">
                               {item.label}
                               {typeof item.count === 'number' && (
-                                <span className="font-mono text-[11px] tabular-nums text-[#66756D] ml-1">
+                                <span className="font-mono text-[10.5px] tabular-nums text-[#66756D] ml-1">
                                   ({item.count})
                                 </span>
                               )}
@@ -644,7 +901,7 @@ const AnnaSevaShell: React.FC = () => {
         </div>
 
         {/* Sidebar Footer: Language Switcher + Install / Reset */}
-        <div className="border-t border-[#E6E2D8] px-3 py-3 space-y-2.5">
+        <div className="border-t border-[#E6E2D8] px-3 py-2 space-y-1.5">
           {!sidebarCollapsed ? (
             <div className="flex items-center gap-1.5 text-xs px-1">
               {LANGUAGES.map((lang, idx) => (
@@ -688,7 +945,7 @@ const AnnaSevaShell: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleInstallClick}
-                  className="flex-1 min-h-[32px] px-2 py-1 rounded-lg hover:bg-[#EAE6DC]/60 text-[12px] font-medium text-[#4C5D54] hover:text-[#17231D] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="flex-1 min-h-[28px] px-2 py-1 rounded-lg hover:bg-[#EAE6DC]/60 text-[12px] font-medium text-[#4C5D54] hover:text-[#17231D] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5 shrink-0" />
                   <span>{t.extras.installApp}</span>
@@ -697,7 +954,7 @@ const AnnaSevaShell: React.FC = () => {
               <button
                 type="button"
                 onClick={resetDemo}
-                className="flex-1 min-h-[32px] px-2 py-1 rounded-lg hover:bg-[#EAE6DC]/60 text-[12px] font-medium text-[#4C5D54] hover:text-[#17231D] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                className="flex-1 min-h-[28px] px-2 py-1 rounded-lg hover:bg-[#EAE6DC]/60 text-[12px] font-medium text-[#4C5D54] hover:text-[#17231D] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                 <span>{t.common.resetDemo}</span>
@@ -736,7 +993,7 @@ const AnnaSevaShell: React.FC = () => {
         )}
 
         {/* Desktop Breadcrumb & Quick Actions Header */}
-        <div className="hidden md:flex items-center justify-between gap-4 px-6 lg:px-8 py-3.5 border-b border-[#EAE6DD] bg-[#FBF9F5]/95 backdrop-blur-sm sticky top-0 z-20">
+        <div className="hidden md:flex items-center justify-between gap-4 px-4 sm:px-6 py-2.5 border-b border-[#EAE6DD] bg-[#FBF9F5]/95 backdrop-blur-sm sticky top-0 z-20">
           <div className="min-w-0">
             <h1 className="font-display text-base lg:text-lg font-bold text-[#17231D] truncate">
               {activePrimaryEntry?.label}
@@ -1048,9 +1305,9 @@ const AnnaSevaShell: React.FC = () => {
 
       {/* Main Content */}
       <main
-        className={`flex-1 w-full px-4 sm:px-6 lg:px-8 ${
-          safeActiveTab === 'overview' ? 'pt-0' : 'pt-4 md:pt-5'
-        } pb-6 md:pb-10 space-y-4 md:space-y-5`}
+        className={`flex-1 w-full px-3 sm:px-5 lg:px-6 ${
+          safeActiveTab === 'overview' ? 'pt-0 pb-4' : 'pt-4 md:pt-5 pb-6 md:pb-8'
+        } space-y-4`}
       >
 
         {!isOnline && (
@@ -1154,8 +1411,8 @@ const AnnaSevaShell: React.FC = () => {
       </main>
 
       {/* Warm Editorial Footer */}
-      <footer className="hidden md:block bg-[#FFFFFF] border-t border-[#EFEAE0] text-[#4C5D54] mt-6">
-        <div className="w-full px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-12 gap-8">
+      <footer className="hidden md:block bg-[#FFFFFF] border-t border-[#EFEAE0] text-[#4C5D54] mt-4">
+        <div className="w-full px-4 sm:px-6 py-7 grid grid-cols-12 gap-8">
           <div className="col-span-6 space-y-2.5">
             <div className="font-display text-base font-bold text-[#17231D] flex items-center gap-2">
               <span className="w-6 h-6 rounded-md bg-[#EFF7F4] border border-[#139A78]/30 text-[#139A78] flex items-center justify-center">

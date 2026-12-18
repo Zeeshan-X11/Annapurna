@@ -16,13 +16,21 @@ export interface DesktopSubNavState {
   onChange: (id: string) => void;
 }
 
+export interface PendingSubNavJump {
+  id: string;
+  nonce: number;
+}
+
 interface DesktopSubNavStateValue {
   subNav: DesktopSubNavState | null;
+  pendingJump: PendingSubNavJump | null;
 }
 
 interface DesktopSubNavActionsValue {
   registerSubNav: (next: DesktopSubNavState) => void;
   clearSubNav: (ownerId: string) => void;
+  requestSubNavJump: (id: string) => void;
+  clearPendingSubNavJump: () => void;
 }
 
 const DesktopSubNavStateContext = createContext<DesktopSubNavStateValue | null>(null);
@@ -34,6 +42,7 @@ export const DesktopSubNavProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [subNav, setSubNav] = useState<DesktopSubNavState | null>(null);
+  const [pendingJump, setPendingJump] = useState<PendingSubNavJump | null>(null);
 
   const registerSubNav = useCallback((next: DesktopSubNavState) => {
     setSubNav((prev) => {
@@ -53,10 +62,26 @@ export const DesktopSubNavProvider: React.FC<{ children: React.ReactNode }> = ({
     setSubNav((prev) => (prev && prev.ownerId === ownerId ? null : prev));
   }, []);
 
-  const stateValue = useMemo(() => ({ subNav }), [subNav]);
+  const requestSubNavJump = useCallback((id: string) => {
+    setPendingJump({ id, nonce: Date.now() + Math.random() });
+  }, []);
+
+  const clearPendingSubNavJump = useCallback(() => {
+    setPendingJump(null);
+  }, []);
+
+  const stateValue = useMemo(
+    () => ({ subNav, pendingJump }),
+    [subNav, pendingJump],
+  );
   const actionsValue = useMemo(
-    () => ({ registerSubNav, clearSubNav }),
-    [registerSubNav, clearSubNav],
+    () => ({
+      registerSubNav,
+      clearSubNav,
+      requestSubNavJump,
+      clearPendingSubNavJump,
+    }),
+    [registerSubNav, clearSubNav, requestSubNavJump, clearPendingSubNavJump],
   );
 
   return (

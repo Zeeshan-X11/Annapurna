@@ -374,7 +374,7 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
       {subPage === 'override' && (
         <form
           onSubmit={handleOverrideSubmit}
-          className="max-w-2xl mx-auto bg-white border border-[#EAE6DD] rounded-xl p-5 sm:p-7 space-y-4"
+          className="w-full bg-white border border-[#EAE6DD] rounded-xl p-5 sm:p-6 space-y-4"
         >
           <div className="pb-3 border-b border-[#EAE6DD]">
             <h3 className="font-display text-lg font-bold text-[#2A2F38]">

@@ -122,7 +122,7 @@ export const RestaurantModule: React.FC<RestaurantModuleProps> = ({
     return estimateRoadTravel(activeRest.location, activeHub.location);
   }, [activeRest, activeHub]);
 
-  const [subPage, setSubPage] = useState<KitchenSubPage>('closing');
+  const [subPage, setSubPage] = useState<KitchenSubPage>('preclose');
   const [custodyBatchId, setCustodyBatchId] = useState<string | null>(null);
   const [billBatchId, setBillBatchId] = useState<string | null>(null);
 
@@ -591,16 +591,16 @@ export const RestaurantModule: React.FC<RestaurantModuleProps> = ({
     accent?: 'green' | 'amber' | 'neutral';
   }[] = [
     {
-      id: 'closing',
-      label: 'Closing Surplus Form',
-      icon: <ClipboardCheck className="w-3.5 h-3.5" />,
-    },
-    {
       id: 'preclose',
       label: 'Pre-Close Notice',
       count: expectedBatchesForKitchen.length,
       accent: 'amber',
       icon: <Clock className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'closing',
+      label: 'Closing Surplus Form',
+      icon: <ClipboardCheck className="w-3.5 h-3.5" />,
     },
     {
       id: 'scan',
@@ -613,18 +613,18 @@ export const RestaurantModule: React.FC<RestaurantModuleProps> = ({
       icon: <Box className="w-3.5 h-3.5" />,
     },
     {
-      id: 'sendhub',
-      label: 'Sent to Hub',
-      count: sentToHubBatches.length,
-      accent: 'green',
-      icon: <Warehouse className="w-3.5 h-3.5" />,
-    },
-    {
       id: 'batches',
       label: 'My Batches & QR',
       count: restaurantBatches.length,
       accent: 'green',
       icon: <Package className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'sendhub',
+      label: 'Sent to Hub',
+      count: sentToHubBatches.length,
+      accent: 'green',
+      icon: <Warehouse className="w-3.5 h-3.5" />,
     },
   ];
 
@@ -729,7 +729,7 @@ export const RestaurantModule: React.FC<RestaurantModuleProps> = ({
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.16 }}
             onSubmit={handleConfirmBatch}
-            className="max-w-3xl mx-auto editorial-card p-5 sm:p-7 space-y-5"
+            className="w-full editorial-card p-5 sm:p-6 space-y-5"
           >
             <div className="pb-4 border-b border-[#EAE6DD] flex flex-wrap items-start justify-between gap-2">
               <div>
@@ -1137,7 +1137,7 @@ export const RestaurantModule: React.FC<RestaurantModuleProps> = ({
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.16 }}
             onSubmit={handleStepASubmit}
-            className="max-w-3xl mx-auto editorial-card p-5 sm:p-7 space-y-5"
+            className="w-full editorial-card p-5 sm:p-6 space-y-5"
           >
             <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#EAE6DD]">
               <div>
@@ -1271,7 +1271,7 @@ export const RestaurantModule: React.FC<RestaurantModuleProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.16 }}
-            className="max-w-3xl mx-auto editorial-card p-5 sm:p-7 space-y-5"
+            className="w-full editorial-card p-5 sm:p-6 space-y-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#EAE6DD]">
               <div>
@@ -1428,7 +1428,7 @@ export const RestaurantModule: React.FC<RestaurantModuleProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.16 }}
-            className="max-w-4xl mx-auto space-y-4"
+            className="w-full space-y-4"
           >
             <InlineQualityTwinCard
               batchId={upgradeExpectedId || 'NEW-BATCH'}

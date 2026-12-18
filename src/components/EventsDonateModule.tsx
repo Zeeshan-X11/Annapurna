@@ -311,7 +311,7 @@ export const EventsDonateModule: React.FC<EventsDonateModuleProps> = ({
       {subPage === 'donate' && (
         <form
           onSubmit={handleSubmit}
-          className="max-w-2xl mx-auto bg-white border border-[#EAE6DD] rounded-xl p-5 sm:p-6 space-y-4"
+          className="w-full bg-white border border-[#EAE6DD] rounded-xl p-5 sm:p-6 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[#EAE6DD]">
             <div>

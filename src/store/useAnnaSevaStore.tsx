@@ -731,16 +731,21 @@ export const AnnaSevaProvider: React.FC<{ children: React.ReactNode }> = ({
       alarms: starter.alarms,
       logs: starter.logs,
       custodyEvents: starter.custodyEvents,
-      kitchenRequests: [],
+      kitchenRequests: starter.kitchenRequests ?? [],
       drivers: prev.drivers.map((d) => ({
         ...d,
-        status: d.id === 'D-03' ? 'On Delivery' : 'Available',
+        status:
+          d.id === 'D-03'
+            ? 'On Delivery'
+            : d.id === 'D-02'
+              ? 'Alerted'
+              : 'Available',
       })),
     }));
     pushToast({
       title: 'Admin Live Demo Loaded',
       message:
-        'Loaded 140 unallocated Hub & Kitchen servings, 160 open shelter needs, 1 active route, and 1 safety alarm.',
+        'Loaded all portal data: 175 ready servings, 55 delivered meals, 200 open shelter needs, 1 hub QC check, 1 driver alert, and 2 safety alarms.',
       tone: 'success',
     });
   }, [pushToast]);

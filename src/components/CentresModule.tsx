@@ -242,7 +242,7 @@ export const CentresModule: React.FC<CentresModuleProps> = () => {
       {subPage === 'request' && (
         <form
           onSubmit={handleRequestSubmit}
-          className="max-w-2xl mx-auto bg-white border border-[#EAE6DD] rounded-xl p-5 sm:p-7 space-y-4"
+          className="w-full bg-white border border-[#EAE6DD] rounded-xl p-5 sm:p-6 space-y-4"
         >
           <div className="pb-3 border-b border-[#EAE6DD]">
             <h3 className="font-display text-lg font-bold text-[#2A2F38] inline-flex items-center gap-2">
@@ -602,7 +602,7 @@ export const CentresModule: React.FC<CentresModuleProps> = () => {
 
       {/* SUB-PAGE 4: Delivery GPS Assistant */}
       {subPage === 'assistant' && (
-        <div className="max-w-3xl mx-auto editorial-card p-5 sm:p-7 space-y-4">
+        <div className="w-full editorial-card p-5 sm:p-6 space-y-4">
           <div className="pb-3 border-b border-[#EAE6DD]">
             <h3 className="font-display text-lg font-bold text-[#2A2F38] inline-flex items-center gap-2">
               <MessageSquare className="w-5 h-5 text-[#139A78]" />
@@ -674,7 +674,7 @@ export const CentresModule: React.FC<CentresModuleProps> = () => {
 
       {/* SUB-PAGE 5: Facility Settings Form */}
       {subPage === 'facility' && activeCentre && (
-        <div className="max-w-2xl mx-auto editorial-card p-5 sm:p-7 space-y-5">
+        <div className="w-full editorial-card p-5 sm:p-6 space-y-5">
           <div className="pb-3 border-b border-[#EAE6DD]">
             <h3 className="font-display text-lg font-bold text-[#2A2F38] inline-flex items-center gap-2">
               <Settings2 className="w-5 h-5 text-[#139A78]" />

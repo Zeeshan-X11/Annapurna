@@ -347,7 +347,7 @@ export const KitchenForecastPanel: React.FC<KitchenForecastPanelProps> = ({
     <div className="space-y-4">
       {/* 1. FORECAST DESK: Warm Anna Seva planning ledger */}
       {showForecast && (
-        <div className="editorial-card p-5 sm:p-6 space-y-5 max-w-4xl mx-auto bg-white">
+        <div className="editorial-card p-5 sm:p-6 space-y-5 w-full bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#EAE6DD]">
             <div>
               <h3 className="font-display text-lg font-bold text-[#154334]">

@@ -1,5 +1,8 @@
 import React, { useEffect, useId, useRef } from 'react';
-import { useDesktopSubNavActions } from '../context/DesktopSubNavContext';
+import {
+  useDesktopSubNav,
+  useDesktopSubNavActions,
+} from '../context/DesktopSubNavContext';
 
 export interface SubPageItem<T extends string = string> {
   id: T;
@@ -22,6 +25,7 @@ export function SubPageBar<T extends string>({
   onChange,
   ariaLabel = 'Workspace sections',
 }: SubPageBarProps<T>) {
+  const navState = useDesktopSubNav();
   const actions = useDesktopSubNavActions();
   const ownerId = useId();
   const onChangeRef = useRef(onChange);
@@ -30,9 +34,19 @@ export function SubPageBar<T extends string>({
   const signature = `${activeId}|${items
     .map((item) => `${item.id}:${item.label}:${item.count ?? ''}:${item.accent ?? ''}`)
     .join('|')}`;
+  const itemIdsKey = items.map((item) => item.id).join('|');
 
   const itemsRef = useRef(items);
   itemsRef.current = items;
+
+  useEffect(() => {
+    const pendingId = navState?.pendingJump?.id;
+    if (!pendingId || !actions) return;
+    if (itemsRef.current.some((item) => item.id === pendingId)) {
+      onChangeRef.current(pendingId as T);
+      actions.clearPendingSubNavJump();
+    }
+  }, [navState?.pendingJump, itemIdsKey, actions]);
 
   useEffect(() => {
     if (!actions) return;

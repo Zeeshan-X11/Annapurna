@@ -19,6 +19,7 @@ import {
   Route as RouteIcon,
   Send,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Thermometer,
   Truck,
@@ -288,6 +289,9 @@ export const AdminBrainPanel: React.FC<AdminBrainPanelProps> = ({
     return { enriched, availableCount, totalCount: enriched.length };
   }, [areaDrivers, state.deliveries, activeHub?.location]);
 
+  // Dual Control Mode: AI Option vs Manual Option
+  const [controlMode, setControlMode] = useState<'ai' | 'manual'>('ai');
+
   // AI Brain Planner state (Propose -> Admin Reviews -> Confirm & Execute)
   const [adminDirective, setAdminDirective] = useState<string>('');
   const [planningAi, setPlanningAi] = useState<boolean>(false);
@@ -410,11 +414,19 @@ export const AdminBrainPanel: React.FC<AdminBrainPanelProps> = ({
     referenceTimeMs,
   ]);
 
-  const handlePlanWithAiBrain = async () => {
+  const handlePlanWithAiBrain = async (directiveOverride?: string) => {
     if (openRequests.length === 0) {
       setAiError('No open shelter requests right now to plan for.');
       return;
     }
+    const effectiveDirective =
+      typeof directiveOverride === 'string'
+        ? directiveOverride
+        : adminDirective.trim();
+    if (typeof directiveOverride === 'string') {
+      setAdminDirective(directiveOverride);
+    }
+    setControlMode('ai');
     setPlanningAi(true);
     setAiError('');
 
@@ -480,7 +492,7 @@ export const AdminBrainPanel: React.FC<AdminBrainPanelProps> = ({
         body: JSON.stringify({
           areaLabel: activeHub?.neighbourhood || 'Basavanagudi - Jayanagar, Bengaluru',
           hubLocation: activeHub?.location ?? { lat: 12.9415, lng: 77.5742 },
-          adminDirective: adminDirective.trim() || undefined,
+          adminDirective: effectiveDirective || undefined,
           climateContext: liveClimate ?? undefined,
           supplySummary: {
             totalFreeServings: totalFreeSupply,
@@ -833,19 +845,215 @@ export const AdminBrainPanel: React.FC<AdminBrainPanelProps> = ({
         </div>
       </div>
 
-      {/* 2. AI Allocation Brain (Propose -> Admin Reviews -> Confirm & Execute) */}
+      {/* 2. Dual Mode Selector: One AI Option vs One Manual Option */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => setControlMode('ai')}
+          className={`text-left rounded-2xl border p-4 transition-all cursor-pointer flex items-start justify-between gap-3 ${
+            controlMode === 'ai'
+              ? 'bg-[#F4FBF8] border-[#139A78] shadow-xs'
+              : 'bg-white border-[#EAE6DD] hover:border-[#C6E6DA]'
+          }`}
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <span
+              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                controlMode === 'ai'
+                  ? 'bg-[#154334] text-[#84E1C5]'
+                  : 'bg-[#EFF7F4] text-[#154334]'
+              }`}
+            >
+              <Sparkles className="w-4.5 h-4.5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-display text-sm sm:text-base font-bold text-[#17231D]">
+                  AI Option · AI Match &amp; Route It
+                </span>
+                <span className="px-2 py-0.5 rounded bg-[#EFF7F4] border border-[#C6E6DA] text-[10px] font-bold text-[#154334]">
+                  6-Parameter AI
+                </span>
+              </div>
+              <p className="text-xs text-[#525E58] mt-1 leading-snug">
+                AI matches batches, picks rain-safe drivers, and plans full routes automatically—you review and confirm.
+              </p>
+            </div>
+          </div>
+          <span
+            className={`w-4 h-4 rounded-full border-2 shrink-0 mt-1 flex items-center justify-center ${
+              controlMode === 'ai' ? 'border-[#139A78]' : 'border-[#D4CFC4]'
+            }`}
+          >
+            {controlMode === 'ai' && (
+              <span className="w-2 h-2 rounded-full bg-[#139A78]" />
+            )}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setControlMode('manual')}
+          className={`text-left rounded-2xl border p-4 transition-all cursor-pointer flex items-start justify-between gap-3 ${
+            controlMode === 'manual'
+              ? 'bg-[#FAF8F3] border-[#154334] shadow-xs'
+              : 'bg-white border-[#EAE6DD] hover:border-[#D4CFC4]'
+          }`}
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <span
+              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                controlMode === 'manual'
+                  ? 'bg-[#154334] text-white'
+                  : 'bg-[#FAF8F3] border border-[#EAE6DD] text-[#154334]'
+              }`}
+            >
+              <SlidersHorizontal className="w-4.5 h-4.5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-display text-sm sm:text-base font-bold text-[#17231D]">
+                  Manual Option · Manual Match &amp; Route
+                </span>
+                <span className="px-2 py-0.5 rounded bg-white border border-[#EAE6DD] text-[10px] font-bold text-[#525E58]">
+                  Direct Control
+                </span>
+              </div>
+              <p className="text-xs text-[#525E58] mt-1 leading-snug">
+                Manually select any Hub or Kitchen batch, target shelter, route mode, and driver—or request fresh kitchen prep.
+              </p>
+            </div>
+          </div>
+          <span
+            className={`w-4 h-4 rounded-full border-2 shrink-0 mt-1 flex items-center justify-center ${
+              controlMode === 'manual' ? 'border-[#154334]' : 'border-[#D4CFC4]'
+            }`}
+          >
+            {controlMode === 'manual' && (
+              <span className="w-2 h-2 rounded-full bg-[#154334]" />
+            )}
+          </span>
+        </button>
+      </div>
+
+      {/* 3. Live 6-Parameter Platform Situation Strip (Shared Context for AI & Manual) */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="rounded-xl border border-[#EAE6DD] bg-white px-3 py-2.5">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#525E58]">
+            <Warehouse className="w-3 h-3 text-[#139A78]" />
+            <span>1. Food Supply</span>
+          </div>
+          <div className="font-mono text-sm font-bold text-[#154334] mt-1 tabular-nums">
+            {totalFreeSupply} serv
+          </div>
+          <div className="text-[11px] text-[#6B7280] truncate tabular-nums">
+            {totalHubFree} Hub · {totalKitchenFree} Kitchen
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#EAE6DD] bg-white px-3 py-2.5">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#525E58]">
+            <HeartHandshake className="w-3 h-3 text-[#EA6C53]" />
+            <span>2. Shelter Demand</span>
+          </div>
+          <div className="font-mono text-sm font-bold text-[#EA6C53] mt-1 tabular-nums">
+            {totalOpenDemand} needed
+          </div>
+          <div className="text-[11px] text-[#6B7280] truncate tabular-nums">
+            {openRequests.length} req ·{' '}
+            {supplyDemandGap > 0 ? `${supplyDemandGap} shortfall` : 'Covered'}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#EAE6DD] bg-white px-3 py-2.5">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#525E58]">
+            <Navigation className="w-3 h-3 text-[#154334]" />
+            <span>3. Nearest Centre</span>
+          </div>
+          <div className="font-mono text-sm font-bold text-[#17231D] mt-1 tabular-nums truncate">
+            {nearestCentreHeadline.label}
+          </div>
+          <div className="text-[11px] text-[#6B7280] truncate">
+            {nearestCentreHeadline.detail}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#EAE6DD] bg-white px-3 py-2.5">
+          <div className="flex items-center justify-between gap-1">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#525E58]">
+              {liveClimate && liveClimate.rainMm >= 1 ? (
+                <CloudRain className="w-3 h-3 text-[#2563EB]" />
+              ) : (
+                <Thermometer className="w-3 h-3 text-[#D97706]" />
+              )}
+              <span>4. Live Climate</span>
+            </div>
+            <button
+              type="button"
+              onClick={fetchLiveClimate}
+              title="Refresh live Bengaluru weather"
+              className="text-[#6B7280] hover:text-[#154334] cursor-pointer"
+            >
+              <RefreshCw
+                className={`w-3 h-3 ${climateLoading ? 'animate-spin' : ''}`}
+              />
+            </button>
+          </div>
+          <div className="font-mono text-sm font-bold text-[#17231D] mt-1 tabular-nums truncate">
+            {liveClimate
+              ? `${liveClimate.temperatureC}°C · ${liveClimate.rainMm} mm`
+              : climateLoading
+                ? 'Syncing...'
+                : 'Sync ready'}
+          </div>
+          <div className="text-[11px] text-[#6B7280] truncate">
+            {liveClimate
+              ? `${liveClimate.conditionLabel} · ${liveClimate.trafficDelayFactor}x ETA`
+              : climateError || 'Open-Meteo Bengaluru'}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#EAE6DD] bg-white px-3 py-2.5">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#525E58]">
+            <Clock className="w-3 h-3 text-[#D97706]" />
+            <span>5. Safety Window</span>
+          </div>
+          <div className="font-mono text-sm font-bold text-[#17231D] mt-1 tabular-nums">
+            {tightestSafeLeftMin !== null ? `${tightestSafeLeftMin}m tightest` : 'No active'}
+          </div>
+          <div className="text-[11px] text-[#6B7280] truncate">
+            &lt;240m arrival limit
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[#EAE6DD] bg-white px-3 py-2.5">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#525E58]">
+            <Truck className="w-3 h-3 text-[#139A78]" />
+            <span>6. Delivery Fleet</span>
+          </div>
+          <div className="font-mono text-sm font-bold text-[#154334] mt-1 tabular-nums">
+            {driverStats.availableCount}/{driverStats.totalCount} ready
+          </div>
+          <div className="text-[11px] text-[#6B7280] truncate">
+            Van · Auto · EV fleet
+          </div>
+        </div>
+      </div>
+
+      {/* OPTION 1: AI Match & Route Workspace */}
+      {controlMode === 'ai' && (
       <div className="bg-white border border-[#C6E6DA] rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#139A78]">
               <Bot className="w-4 h-4" />
-              <span>6-Parameter AI Brain · Confirm Before Execution</span>
+              <span>AI Match &amp; Route · Confirm Before Execution</span>
             </div>
             <h3 className="font-display text-base sm:text-lg font-bold text-[#17231D]">
-              Autonomous Multi-Factor Food Allocation &amp; Route Planning
+              Let AI Match Batches, Select Drivers &amp; Route All Deliveries
             </h3>
             <p className="text-xs text-[#525E58]">
-              Evaluates total food supply, shelter demand, nearest centres, live Bengaluru climate, spoilage windows, and driver fleet load—then asks you to click <strong>Confirm &amp; Execute Plan</strong>.
+              Evaluates supply, shelter urgency, nearest centres, live climate, safety windows, and fleet readiness—then asks you to click <strong>Confirm &amp; Execute Plan</strong>.
             </p>
           </div>
 
@@ -865,7 +1073,7 @@ export const AdminBrainPanel: React.FC<AdminBrainPanelProps> = ({
             <button
               type="button"
               disabled={planningAi || openRequests.length === 0}
-              onClick={handlePlanWithAiBrain}
+              onClick={() => void handlePlanWithAiBrain()}
               className="min-h-[42px] px-4 py-2 rounded-xl bg-[#154334] hover:bg-[#0E3125] disabled:opacity-45 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               {planningAi ? (
@@ -874,114 +1082,40 @@ export const AdminBrainPanel: React.FC<AdminBrainPanelProps> = ({
                 <Sparkles className="w-4 h-4 text-[#84E1C5]" />
               )}
               <span>
-                {planningAi ? 'Evaluating 6 Parameters...' : 'Plan with AI Brain'}
+                {planningAi ? 'AI Routing 6 Parameters...' : 'AI Match & Route It'}
               </span>
             </button>
           </div>
         </div>
 
-        {/* 6-Parameter Platform Situation Strip */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          <div className="rounded-xl border border-[#EAE6DD] bg-[#FAF8F3] px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#525E58]">
-              <Warehouse className="w-3 h-3 text-[#139A78]" />
-              <span>1. Food Supply</span>
-            </div>
-            <div className="font-mono text-sm font-bold text-[#154334] mt-1 tabular-nums">
-              {totalFreeSupply} serv
-            </div>
-            <div className="text-[11px] text-[#6B7280] truncate tabular-nums">
-              {totalHubFree} Hub · {totalKitchenFree} Kitchen
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-[#EAE6DD] bg-[#FAF8F3] px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#525E58]">
-              <HeartHandshake className="w-3 h-3 text-[#EA6C53]" />
-              <span>2. Shelter Demand</span>
-            </div>
-            <div className="font-mono text-sm font-bold text-[#EA6C53] mt-1 tabular-nums">
-              {totalOpenDemand} needed
-            </div>
-            <div className="text-[11px] text-[#6B7280] truncate tabular-nums">
-              {openRequests.length} req ·{' '}
-              {supplyDemandGap > 0 ? `${supplyDemandGap} shortfall` : 'Covered'}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-[#EAE6DD] bg-[#FAF8F3] px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#525E58]">
-              <Navigation className="w-3 h-3 text-[#154334]" />
-              <span>3. Nearest Centre</span>
-            </div>
-            <div className="font-mono text-sm font-bold text-[#17231D] mt-1 tabular-nums truncate">
-              {nearestCentreHeadline.label}
-            </div>
-            <div className="text-[11px] text-[#6B7280] truncate">
-              {nearestCentreHeadline.detail}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-[#EAE6DD] bg-[#FAF8F3] px-3 py-2.5">
-            <div className="flex items-center justify-between gap-1">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#525E58]">
-                {liveClimate && liveClimate.rainMm >= 1 ? (
-                  <CloudRain className="w-3 h-3 text-[#2563EB]" />
-                ) : (
-                  <Thermometer className="w-3 h-3 text-[#D97706]" />
-                )}
-                <span>4. Live Climate</span>
-              </div>
-              <button
-                type="button"
-                onClick={fetchLiveClimate}
-                title="Refresh live Bengaluru weather"
-                className="text-[#6B7280] hover:text-[#154334] cursor-pointer"
-              >
-                <RefreshCw
-                  className={`w-3 h-3 ${climateLoading ? 'animate-spin' : ''}`}
-                />
-              </button>
-            </div>
-            <div className="font-mono text-sm font-bold text-[#17231D] mt-1 tabular-nums truncate">
-              {liveClimate
-                ? `${liveClimate.temperatureC}°C · ${liveClimate.rainMm} mm`
-                : climateLoading
-                  ? 'Syncing...'
-                  : 'Sync ready'}
-            </div>
-            <div className="text-[11px] text-[#6B7280] truncate">
-              {liveClimate
-                ? `${liveClimate.conditionLabel} · ${liveClimate.trafficDelayFactor}x ETA`
-                : climateError || 'Open-Meteo Bengaluru'}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-[#EAE6DD] bg-[#FAF8F3] px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#525E58]">
-              <Clock className="w-3 h-3 text-[#D97706]" />
-              <span>5. Safety Window</span>
-            </div>
-            <div className="font-mono text-sm font-bold text-[#17231D] mt-1 tabular-nums">
-              {tightestSafeLeftMin !== null ? `${tightestSafeLeftMin}m tightest` : 'No active'}
-            </div>
-            <div className="text-[11px] text-[#6B7280] truncate">
-              &lt;240m arrival limit
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-[#EAE6DD] bg-[#FAF8F3] px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#525E58]">
-              <Truck className="w-3 h-3 text-[#139A78]" />
-              <span>6. Delivery Fleet</span>
-            </div>
-            <div className="font-mono text-sm font-bold text-[#154334] mt-1 tabular-nums">
-              {driverStats.availableCount}/{driverStats.totalCount} ready
-            </div>
-            <div className="text-[11px] text-[#6B7280] truncate">
-              Van · Auto · EV fleet
-            </div>
-          </div>
+        {/* One-Click AI Strategy Presets */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold text-[#6B7280]">Quick AI actions:</span>
+          {[
+            {
+              label: 'AI Match & Route All',
+              directive: 'Match all available Hub and Kitchen stock to open shelters and assign optimal routes & drivers.',
+            },
+            {
+              label: 'AI Clear Hub Stock First',
+              directive: 'Prioritize verified food already collected at the Zone Hub first, then assign nearest drivers.',
+            },
+            {
+              label: 'AI Route Urgent Shelters',
+              directive: 'Prioritize high-urgency shelters and shortest remaining shelf-life batches using Direct Express routes.',
+            },
+          ].map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              disabled={planningAi || openRequests.length === 0}
+              onClick={() => void handlePlanWithAiBrain(preset.directive)}
+              className="min-h-[32px] px-3 py-1 rounded-lg border border-[#C6E6DA] bg-[#F4FBF8] hover:bg-[#E7F7F0] disabled:opacity-45 text-[#154334] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3 h-3 text-[#139A78]" />
+              <span>{preset.label}</span>
+            </button>
+          ))}
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2">
@@ -989,9 +1123,17 @@ export const AdminBrainPanel: React.FC<AdminBrainPanelProps> = ({
             type="text"
             value={adminDirective}
             onChange={(e) => setAdminDirective(e.target.value)}
-            placeholder="Optional Admin instruction (e.g. Clear Hub stock first, prioritize old-age homes, use covered van if raining)"
+            placeholder="Optional AI instruction (e.g. Clear Hub stock first, prioritize old-age homes, use covered van if raining)"
             className="flex-1 min-h-[40px] px-3.5 py-2 rounded-xl border border-[#EAE6DD] bg-[#FAF8F3] text-xs sm:text-sm text-[#2A2F38] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#139A78]"
           />
+          <button
+            type="button"
+            onClick={() => setControlMode('manual')}
+            className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[#EAE6DD] bg-[#FAF8F3] hover:bg-[#F3EFE6] text-xs font-semibold text-[#154334] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Switch to Manual</span>
+          </button>
         </div>
 
         {aiError && (
@@ -1318,8 +1460,10 @@ export const AdminBrainPanel: React.FC<AdminBrainPanelProps> = ({
           </div>
         )}
       </div>
+      )}
 
-      {/* 3. Live Situation Board & Admin Manual Control */}
+      {/* OPTION 2: Manual Match & Route Workspace (Live Situation Board + Manual Controls) */}
+      {controlMode === 'manual' && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left 7 cols: Everything at Hub, Kitchens & Shelter Requests */}
         <div className="lg:col-span-7 space-y-4">
@@ -1518,7 +1662,19 @@ export const AdminBrainPanel: React.FC<AdminBrainPanelProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handlePlanWithAiBrain(
+                            `Prioritize ${request.centreName} (${remainingNeed} servings, ${request.urgency} urgency) and choose the safest fastest batch & driver.`,
+                          )
+                        }
+                        className="min-h-[32px] px-2.5 py-1 rounded-lg border border-[#C6E6DA] bg-[#F4FBF8] hover:bg-[#E7F7F0] text-[11px] font-semibold text-[#154334] inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Sparkles className="w-3 h-3 text-[#139A78]" />
+                        <span>AI Route It</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -1540,7 +1696,7 @@ export const AdminBrainPanel: React.FC<AdminBrainPanelProps> = ({
                         }}
                         className="min-h-[32px] px-3 py-1 rounded-lg bg-[#EA6C53] hover:bg-[#D85840] text-white text-[11px] font-semibold cursor-pointer"
                       >
-                        Allocate
+                        Manual
                       </button>
                     </div>
                   </div>
@@ -1557,14 +1713,41 @@ export const AdminBrainPanel: React.FC<AdminBrainPanelProps> = ({
             onSubmit={handleManualAllocateSubmit}
             className="bg-white border border-[#EAE6DD] rounded-2xl p-4 space-y-3"
           >
-            <div className="pb-2 border-b border-[#EAE6DD]">
-              <h4 className="font-display text-sm sm:text-base font-bold text-[#17231D] inline-flex items-center gap-2">
-                <GitBranch className="w-4 h-4 text-[#139A78]" />
-                <span>Manual Allocation &amp; Route Control</span>
-              </h4>
-              <p className="text-[11px] text-[#6B7280] mt-0.5">
-                Allocate Hub stock or kitchen surplus directly to any shelter with route &amp; driver control.
-              </p>
+            <div className="pb-2 border-b border-[#EAE6DD] flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h4 className="font-display text-sm sm:text-base font-bold text-[#17231D] inline-flex items-center gap-2">
+                  <GitBranch className="w-4 h-4 text-[#139A78]" />
+                  <span>Manual Allocation &amp; Route Control</span>
+                </h4>
+                <p className="text-[11px] text-[#6B7280] mt-0.5">
+                  Allocate Hub stock or kitchen surplus directly to any shelter with route &amp; driver control.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {supplyBatches.length === 0 && openRequests.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAiProposal(null);
+                      setAiError('');
+                      loadAdminStarterDemo();
+                    }}
+                    className="min-h-[30px] px-2.5 py-1 rounded-lg border border-[#EAE6DD] bg-[#FAF8F3] hover:bg-[#F3EFE6] text-[11px] font-semibold text-[#154334] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Database className="w-3 h-3 text-[#139A78]" />
+                    <span>Load Demo</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={planningAi || openRequests.length === 0}
+                  onClick={() => void handlePlanWithAiBrain()}
+                  className="min-h-[30px] px-2.5 py-1 rounded-lg border border-[#C6E6DA] bg-[#F4FBF8] hover:bg-[#E7F7F0] disabled:opacity-45 text-[11px] font-semibold text-[#154334] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Sparkles className="w-3 h-3 text-[#139A78]" />
+                  <span>AI Route It</span>
+                </button>
+              </div>
             </div>
 
             <div>
@@ -1888,6 +2071,7 @@ export const AdminBrainPanel: React.FC<AdminBrainPanelProps> = ({
           </form>
         </div>
       </div>
+      )}
     </div>
   );
 };

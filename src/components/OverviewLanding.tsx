@@ -583,11 +583,11 @@ export const OverviewLanding: React.FC<OverviewLandingProps> = ({
   ]);
 
   return (
-    <div className="pb-4">
+    <div className="pb-2">
       {/* 1. VIEWPORT-FITTED EDGE-TO-EDGE HERO + DOCKED METRIC STRIP */}
-      <section className="-mx-4 sm:-mx-6 lg:-mx-8 bg-[#FAF8F3] border-b border-[#EAE6DD] overflow-hidden">
-        <div className="bg-gradient-to-b from-[#FBFAF6] via-[#FCF9F4] to-[#FAF8F3]">
-          <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-2 text-center space-y-2">
+      <section className="-mx-3 sm:-mx-5 lg:-mx-6 bg-[#FAF8F3] border-b border-[#EAE6DD] overflow-hidden md:min-h-[calc(100vh-53px)] flex flex-col justify-between">
+        <div className="flex-1 flex flex-col justify-between bg-gradient-to-b from-[#FBFAF6] via-[#FCF9F4] to-[#FAF8F3]">
+          <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-2.5 sm:pt-3.5 pb-1 text-center space-y-1.5">
             <div className="inline-flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em]">
               <span className="text-[#157A4C]">{heroSpec.eyebrowLeft}</span>
               <span className="text-[#9CA3AF]" aria-hidden="true">
@@ -596,7 +596,7 @@ export const OverviewLanding: React.FC<OverviewLandingProps> = ({
               <span className="text-[#C26146]">{heroSpec.eyebrowRight}</span>
             </div>
 
-            <h1 className="font-display font-bold tracking-[-0.02em] text-[#17231D] leading-[1.12] text-[1.6rem] sm:text-[2.1rem] lg:text-[2.45rem] xl:text-[2.7rem]">
+            <h1 className="font-display font-bold tracking-[-0.02em] text-[#17231D] leading-[1.1] text-[1.55rem] sm:text-[2rem] lg:text-[2.35rem] xl:text-[2.6rem]">
               <span className="block">{heroSpec.headlineLine1}</span>
               <span className="block">{heroSpec.headlineLine2}</span>
             </h1>
@@ -613,7 +613,7 @@ export const OverviewLanding: React.FC<OverviewLandingProps> = ({
             </div>
           </div>
 
-          <div className="relative w-full -mt-1 sm:-mt-2">
+          <div className="relative w-full flex-1 flex items-end -mt-1 sm:-mt-2">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-0 h-5 bg-gradient-to-b from-[#FAF8F3] to-transparent z-[1]"
@@ -624,16 +624,16 @@ export const OverviewLanding: React.FC<OverviewLandingProps> = ({
               referrerPolicy="no-referrer"
               className={`w-full block select-none pointer-events-none ${
                 role === 'admin'
-                  ? 'max-h-[290px] sm:max-h-[305px] object-contain mx-auto [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)]'
-                  : 'h-auto'
+                  ? 'h-auto md:max-h-[calc(100vh-268px)] object-cover object-[center_48%]'
+                  : 'h-auto md:max-h-[calc(100vh-268px)] object-cover object-bottom'
               }`}
             />
           </div>
         </div>
 
         {/* Dynamic Metric Cards & Primary Action CTA */}
-        <div className="bg-[#FAF8F3] border-t border-[#EAE6DD]/70 px-4 sm:px-6 lg:px-8 py-3">
-          <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)_auto] gap-2.5 sm:gap-3 items-stretch">
+        <div className="bg-[#FAF8F3] border-t border-[#EAE6DD]/70 px-3 sm:px-5 lg:px-6 py-2.5">
+          <div className="w-full grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)_auto] gap-2.5 sm:gap-3 items-stretch">
             {metrics.map((m, idx) => {
               const cardItem = m as {
                 label: string;
@@ -763,7 +763,7 @@ export const OverviewLanding: React.FC<OverviewLandingProps> = ({
       </section>
 
       {/* 3. LIVE ROLE QUEUE & WORKFLOWS */}
-      <section className="-mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 pt-6 md:pt-8">
+      <section className="-mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 pt-5 md:pt-6">
         <div className="editorial-card p-4 sm:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           {/* Left 7 cols: Live Queue */}
           <div className="lg:col-span-7 space-y-3">

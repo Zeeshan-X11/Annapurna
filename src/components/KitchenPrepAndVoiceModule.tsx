@@ -122,14 +122,14 @@ export const KitchenPrepAndVoiceModule: React.FC<KitchenPrepAndVoiceModuleProps>
       icon: <Mic className="w-3.5 h-3.5" />,
     },
     {
-      id: 'today',
-      label: "Today's Plan",
-      icon: <BellRing className="w-3.5 h-3.5" />,
-    },
-    {
       id: 'forecast',
       label: 'Prep & Surplus Forecast',
       icon: <TrendingUp className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'today',
+      label: "Today's Plan",
+      icon: <BellRing className="w-3.5 h-3.5" />,
     },
     {
       id: 'analytics',
@@ -185,13 +185,13 @@ export const KitchenPrepAndVoiceModule: React.FC<KitchenPrepAndVoiceModuleProps>
       </div>
 
       {subPage === 'voice' && (
-        <div className="max-w-3xl mx-auto">
+        <div className="w-full">
           <KitchenIntakePanel restaurant={activeRestaurant} />
         </div>
       )}
 
       {subPage === 'today' && (
-        <div className="max-w-4xl mx-auto editorial-card p-5 sm:p-6 bg-white space-y-5">
+        <div className="w-full editorial-card p-5 sm:p-6 bg-white space-y-5">
           {activeRestaurant && todayPrepPlan ? (
             <>
               <div className="flex flex-wrap items-start justify-between gap-3">
