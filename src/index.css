@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", "Noto Sans Kannada", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Kannada", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-ink-900: #17231D;
+  --color-ink-700: #2A2F38;
+  --color-ink-500: #4C5D54;
+  --color-ink-400: #66756D;
+
+  --color-paper-50: #FBF9F5;
+  --color-paper-100: #F5F1E9;
+  --color-paper-200: #EAE6DD;
+
+  --color-coral-600: #D85840;
+  --color-coral-500: #EA6C53;
+  --color-coral-100: #FCF2EC;
+  --color-coral-50: #FFF5F2;
+
+  --color-mint-600: #0F8264;
+  --color-mint-500: #139A78;
+  --color-mint-100: #EFF7F4;
+  --color-mint-50: #F3FBF8;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #FBF9F5;
+    color: #2A2F38;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.editorial-card {
+  background-color: #FFFFFF;
+  border: 1px solid #EAE6DD;
+  border-radius: 1rem;
+  box-shadow: 0 2px 10px -2px rgba(23, 35, 29, 0.04);
+}
+
+.floating-search-bar {
+  background-color: #FFFFFF;
+  border: 1px solid #E5DFD2;
+  border-radius: 1rem;
+  box-shadow: 0 10px 28px -10px rgba(23, 35, 29, 0.12);
+}
+
+.blush-editorial-card {
+  background-color: #FFF5F2;
+  border: 1px solid #F7E4DA;
+  border-radius: 0.875rem;
+}
+
+.sage-editorial-card {
+  background-color: #EFF7F4;
+  border: 1px solid #DCECE5;
+  border-radius: 0.875rem;
+}
+
+/* Google Maps viewport container */
+.annaseva-google-map {
+  position: relative;
+  z-index: 1;
+  background-color: #EDE7DC;
+}
+
+@keyframes alarm-flash {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@keyframes flow-stream {
+  from { stroke-dashoffset: 36; }
+  to { stroke-dashoffset: 0; }
+}
+
+.animate-alarm-flash {
+  animation: alarm-flash 0.8s ease-in-out infinite;
+}
+
+.animate-flow-stream {
+  stroke-dasharray: 8 10;
+  animation: flow-stream 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-alarm-flash,
+  .animate-flow-stream {
+    animation: none;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #bill-print-sheet,
+  #bill-print-sheet * {
+    visibility: visible !important;
+  }
+  #bill-print-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    border: none !important;
+    box-shadow: none !important;
+    background: #FFFFFF !important;
+    padding: 16px !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

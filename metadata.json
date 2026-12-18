@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Remix Anna Seva",
+  "description": "Surplus food rescue platform for Bengaluru with a 3D food-spoilage simulator. Good food, to the right people, in time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
